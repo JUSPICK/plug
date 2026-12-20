@@ -16,6 +16,7 @@ html,body{margin:0;height:100%;background:var(--bk);color:var(--or);font:15px/1.
 button{font:inherit;color:inherit;background:none;border:0;padding:0}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 [hidden]{display:none!important}
 .ui{opacity:0;transition:opacity .6s;pointer-events:none}.live .ui{opacity:1}
+@media (display-mode:standalone){#cam,#hud{height:100vh;height:100lvh}}
 #top{position:fixed;left:0;right:0;top:0;padding:calc(var(--st) + 10px) 14px 0;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 0 6px #000,0 1px 2px #000}
 .lab{font:900 14px/1 var(--serif);display:block;transform:scaleX(.82);transform-origin:left}
 #clock .lab,#clock{transform-origin:right;text-align:right}
@@ -66,7 +67,7 @@ let W,H,D,wall,phase='gate',T0=0,phaseT=0,level=0,goal=0,liveAt=0,facing='enviro
 const SENS=[['낮음',.68],['보통',.52],['높음',.36]];
 
 /* ---------- 화면 크기와 고정 배경 ---------- */
-function size(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);K.width=W*D;K.height=H*D;
+function size(){W=K.clientWidth||innerWidth;H=K.clientHeight||innerHeight;D=Math.min(devicePixelRatio||1,2);K.width=W*D;K.height=H*D;
   wall=document.createElement('canvas');wall.width=W*D;wall.height=H*D;const c=wall.getContext('2d');c.scale(D,D);
   let r=c.createRadialGradient(W/2,H*.42,Math.min(W,H)*.35,W/2,H*.42,Math.max(W,H)*.68);r.addColorStop(0,'#ff7a0000');r.addColorStop(.55,'#b8430030');r.addColorStop(1,'#1c0700e0');c.fillStyle=r;c.fillRect(0,0,W,H);
   // 원통 내벽의 늑골
@@ -90,9 +91,9 @@ let wake;const keepAwake=async()=>{try{wake=await navigator.wakeLock?.request('s
 /* ---------- 인식 엔진 ---------- */
 let net;const script=s=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=s;e.onload=ok;e.onerror=()=>{e.remove();no(new Error('파일 없음: '+s))};document.head.append(e)});
 async function loadNet(){if(net)return;
-  step('인식 장치 연결');if(!window.tf)await script('lib/tf.min.js');goal=.15;if(!window.cocoSsd)await script('lib/coco-ssd.min.js');
+  step('인식 장치 연결');if(!window.tf)await script('tf.min.js');goal=.15;if(!window.cocoSsd)await script('coco-ssd.min.js');
   await tf.ready();step('인식 모델 주입');
-  const m=await cocoSsd.load({base:'lite_mobilenet_v2',modelUrl:tf.io.http('model/model.json',{onProgress:f=>goal=Math.max(goal,.15+f*.65)})});
+  const m=await cocoSsd.load({base:'lite_mobilenet_v2',modelUrl:tf.io.http('model.json',{onProgress:f=>goal=Math.max(goal,.15+f*.65)})});
   goal=.85;step('신경망 예열');await new Promise(r=>setTimeout(r,60));const c=document.createElement('canvas');c.width=c.height=300;c.getContext('2d').fillRect(0,0,300,300);await m.detect(c);net=m}
 const step=s=>$('step').textContent=s;
 
@@ -198,7 +199,7 @@ requestAnimationFrame(frame);
 /* ---------- 조작 ---------- */
 let ready=false;
 function fail(e){console.error(e);phase='gate';B.classList.remove('live');stream?.getTracks().forEach(t=>t.stop());$('load').hidden=true;$('gate').hidden=false;$('gate').classList.add('err');$('go').textContent='다시 접속';
-  const M={NotAllowedError:['카메라 차단됨','카메라 사용이 허용되지 않았습니다. 아이폰 설정 → 앱 → Safari → 카메라에서 허용으로 바꾼 뒤 다시 접속해 주세요.'],NotFoundError:['카메라 없음','이 기기에서 카메라를 찾지 못했습니다.'],NotReadableError:['카메라 사용 중','다른 앱이 카메라를 쓰고 있습니다. 그 앱을 닫고 다시 접속해 주세요.'],NoCam:['카메라 연결 불가','https 주소로 열어야 카메라가 작동합니다. 카카오톡이나 인스타그램 안에서 열었다면 Safari로 열어 주세요.']}[e?.name]||['접속 실패','인식 모델을 불러오지 못했습니다. 인터넷 연결을 확인하고, lib와 model 폴더가 함께 올라갔는지 확인해 주세요.'];
+  const M={NotAllowedError:['카메라 차단됨','카메라 사용이 허용되지 않았습니다. 아이폰 설정 → 앱 → Safari → 카메라에서 허용으로 바꾼 뒤 다시 접속해 주세요.'],NotFoundError:['카메라 없음','이 기기에서 카메라를 찾지 못했습니다.'],NotReadableError:['카메라 사용 중','다른 앱이 카메라를 쓰고 있습니다. 그 앱을 닫고 다시 접속해 주세요.'],NoCam:['카메라 연결 불가','https 주소로 열어야 카메라가 작동합니다. 카카오톡이나 인스타그램 안에서 열었다면 Safari로 열어 주세요.']}[e?.name]||['접속 실패','인식 모델을 불러오지 못했습니다. 인터넷 연결을 확인하고, 모델 파일(model.json, group1-shard 5개)이 모두 올라갔는지 확인해 주세요.'];
   $('gt').textContent=M[0];$('gp').textContent=M[1]}
 $('go').onclick=async()=>{try{AC??=new(window.AudioContext||webkitAudioContext)();AC.resume()}catch{}
   $('gate').hidden=true;$('load').hidden=false;phase='fill';level=0;goal=.04;ready=false;tracks=[];lockId=mainId=null;step('카메라 연결');tone(60,2.4,.16,'sine',130);
